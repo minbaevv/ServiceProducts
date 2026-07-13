@@ -1,0 +1,37 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DEBUG: "False"
+      SQLITE_PATH: "/app/data/db.sqlite3"
+      STATIC_ROOT: "/app/staticfiles"
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn mysite.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    volumes:
+      - db:/app/data
+      - static:/app/staticfiles
+      - media:/app/media
+    expose:
+      - "8000"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "8002:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
+      - static:/vol/static:ro
+      - media:/vol/media:ro
+    depends_on:
+      - web
+
+volumes:
+  db:
+  static:
+  media:
